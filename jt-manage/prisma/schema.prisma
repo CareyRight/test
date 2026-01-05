@@ -1,0 +1,86 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MEMBER
+}
+
+enum PeriodType {
+  WEEK
+  MONTH
+  YEAR
+}
+
+model Group {
+  id          Int      @id @default(autoincrement())
+  name        String
+  maxMembers  Int      @default(10)
+  createdAt   DateTime @default(now())
+  users       User[]
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  groupId      Int
+  group        Group     @relation(fields: [groupId], references: [id])
+  name         String
+  login        String    @unique
+  passwordHash String
+  role         Role
+  createdAt    DateTime  @default(now())
+  goals        Goal[]
+  notifications Notification[]
+}
+
+model Goal {
+  id           Int       @id @default(autoincrement())
+  userId       Int
+  user         User      @relation(fields: [userId], references: [id])
+  title        String
+  description  String
+  periodType   PeriodType
+  startDate    DateTime
+  endDate      DateTime?
+  unit         String
+  targetValue  Float
+  scheduleJson Json?
+  active       Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  checkins     Checkin[]
+}
+
+model Checkin {
+  id        Int      @id @default(autoincrement())
+  goalId    Int
+  goal      Goal     @relation(fields: [goalId], references: [id])
+  date      DateTime
+  value     Float
+  createdAt DateTime @default(now())
+
+  @@unique([goalId, date])
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  type      String
+  title     String
+  body      String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model Quote {
+  id   Int    @id @default(autoincrement())
+  text String
+}
