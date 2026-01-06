@@ -1,0 +1,169 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MEMBER
+}
+
+enum JoinRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum TrackingType {
+  NUMERIC
+  CHECK
+}
+
+enum PeriodUnit {
+  DAYS
+  WEEKS
+  MONTHS
+  YEARS
+}
+
+model Team {
+  id              String        @id @default(uuid())
+  name            String
+  maxMembers      Int           @default(10)
+  createdAt       DateTime      @default(now())
+
+  // Optional reference field (not enforced as relation to avoid circular seed complexity)
+  createdByUserId String?
+
+  users           User[]
+  goals           Goal[]
+  joinRequests    JoinRequest[]
+}
+
+model User {
+  id             String      @id @default(uuid())
+  teamId         String
+  role           Role        @default(MEMBER)
+  displayName    String
+  telegramUserId String      @unique
+  isActive       Boolean     @default(true)
+
+  createdAt      DateTime    @default(now())
+  lastActivityAt DateTime?
+
+  team           Team        @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  goals          Goal[]
+  entries        GoalEntry[]
+  reports        GoalReport[]
+
+  @@index([teamId])
+  @@index([teamId, role])
+  @@index([teamId, isActive])
+}
+
+model JoinRequest {
+  id             String            @id @default(uuid())
+  teamId         String
+  telegramUserId String
+  displayName    String
+  status         JoinRequestStatus @default(PENDING)
+
+  createdAt      DateTime          @default(now())
+  decidedAt      DateTime?
+  decidedByUserId String?
+
+  team           Team              @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, telegramUserId])
+  @@index([teamId, status])
+  @@index([status])
+}
+
+model Goal {
+  id            String       @id @default(uuid())
+  teamId        String
+  userId        String
+
+  title         String
+  description   String?
+
+  trackingType  TrackingType
+  unit          String?
+  dailyTarget   Decimal?
+
+  periodUnit    PeriodUnit
+  periodValue   Int
+
+  startDate     DateTime     @db.Date
+  endDate       DateTime     @db.Date
+
+  isArchived    Boolean      @default(false)
+
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  team          Team         @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  entries       GoalEntry[]
+  reports       GoalReport[]
+
+  @@index([teamId])
+  @@index([userId])
+  @@index([teamId, userId])
+  @@index([userId, isArchived])
+  @@index([endDate])
+}
+
+model GoalEntry {
+  id           String    @id @default(uuid())
+  goalId       String
+  userId       String
+  entryDate    DateTime  @db.Date
+
+  valueNumeric Decimal?
+  valueCheck   Boolean?
+
+  createdAt    DateTime  @default(now())
+
+  goal         Goal      @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([goalId, entryDate])
+  @@index([userId, entryDate])
+  @@index([goalId])
+}
+
+model Motivation {
+  id        String   @id @default(uuid())
+  text      String
+  isActive  Boolean  @default(true)
+
+  createdAt DateTime @default(now())
+
+  @@index([isActive])
+}
+
+model GoalReport {
+  id         String   @id @default(uuid())
+  goalId     String
+  userId     String
+
+  startDate  DateTime @db.Date
+  endDate    DateTime @db.Date
+
+  reportJson Json
+  createdAt  DateTime @default(now())
+
+  goal       Goal     @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([goalId, startDate, endDate])
+  @@index([userId])
+  @@index([goalId])
+}
